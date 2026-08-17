@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Iterable
+import hashlib
 import math
 import queue
 import re
@@ -4619,6 +4620,19 @@ def _google_key(config: dict[str, Any]) -> str | None:
 
 
 
+def _mock_asin_token(slug: str) -> str:
+    """Three stable base-36 chars from the topic slug, for mock ASINs.
+
+    Keeps the mock ASIN at Amazon's real 10-character width (`B0MOCK` + token +
+    index) while making the product URLs topic-distinct, so two mock topics
+    never share the >= 2 evidence URLs that the same-story fold reads as
+    proof they are one story.
+    """
+    digest = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16)
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    return "".join(alphabet[(digest >> (5 * i)) % 36] for i in range(3))
+
+
 def _mock_stream_results(source: str, subquery: schema.SubQuery) -> tuple[list[dict], dict]:
     # Namespace URLs and the canned comment by topic: real runs never hand two
     # distinct stories byte-identical evidence, and discovery's same-story fold
@@ -4769,12 +4783,12 @@ def _mock_stream_results(source: str, subquery: schema.SubQuery) -> tuple[list[d
         # a baseline. Mock runs exercise the full R1c line without a CLI.
         "amazon": [
             {
-                "asin": "B0MOCK00X1",
+                "asin": f"B0MOCK{_mock_asin_token(slug)}1",
                 "date": dates.get_date_range(1)[1],
                 "name": f"{subquery.search_query} Pro Model | Flagship Edition",
                 "short_name": "Pro Model",
                 "brand": subquery.search_query.split()[0].title() if subquery.search_query else "Example",
-                "url": "https://www.amazon.com/dp/B0MOCK00X1",
+                "url": f"https://www.amazon.com/dp/B0MOCK{_mock_asin_token(slug)}1",
                 "rating": 4.4,
                 "num_ratings": 459,
                 "price": 39.99,
@@ -4793,42 +4807,42 @@ def _mock_stream_results(source: str, subquery: schema.SubQuery) -> tuple[list[d
                     {
                         "score": 3, "rating": 2, "verified": True,
                         "date": dates.get_date_range(3)[1],
-                        "excerpt": "The tray shifts in transit and the lid jams shut.",
+                        "excerpt": f"The {subquery.search_query} tray shifts in transit and the lid jams shut.",
                         "title": "Lid jams",
                     },
                     {
                         "score": 1, "rating": 4, "verified": True,
                         "date": dates.get_date_range(9)[1],
-                        "excerpt": "Solid build, but arrived with a dented panel.",
+                        "excerpt": f"Solid {subquery.search_query} build, but arrived with a dented panel.",
                         "title": "Shipping dent",
                     },
                     {
                         "score": 0, "rating": 5, "verified": True,
                         "date": dates.get_date_range(14)[1],
-                        "excerpt": "Keeps everything cold through a full school day.",
+                        "excerpt": f"This {subquery.search_query} keeps everything cold through a full school day.",
                         "title": "Works great",
                     },
                     {
                         "score": 0, "rating": 4, "verified": True,
                         "date": dates.get_date_range(19)[1],
-                        "excerpt": "Good size for the price.",
+                        "excerpt": f"Good {subquery.search_query} size for the price.",
                         "title": "Good value",
                     },
                     {
                         "score": 0, "rating": 4, "verified": False,
                         "date": dates.get_date_range(24)[1],
-                        "excerpt": "Does the job, nothing fancy.",
+                        "excerpt": f"{subquery.search_query} does the job, nothing fancy.",
                         "title": "Fine",
                     },
                 ],
             },
             {
-                "asin": "B0MOCK00X2",
+                "asin": f"B0MOCK{_mock_asin_token(slug)}2",
                 "date": dates.get_date_range(1)[1],
                 "name": f"{subquery.search_query} Classic | Everyday Model",
                 "short_name": "Classic",
                 "brand": subquery.search_query.split()[0].title() if subquery.search_query else "Example",
-                "url": "https://www.amazon.com/dp/B0MOCK00X2",
+                "url": f"https://www.amazon.com/dp/B0MOCK{_mock_asin_token(slug)}2",
                 "rating": 4.7,
                 "num_ratings": 8446,
                 "price": 24.99,
@@ -4846,18 +4860,18 @@ def _mock_stream_results(source: str, subquery: schema.SubQuery) -> tuple[list[d
                     {
                         "score": 12, "rating": 5, "verified": True,
                         "date": dates.get_date_range(4)[1],
-                        "excerpt": "Third one we've bought. They last.",
+                        "excerpt": f"Third {subquery.search_query} we've bought. They last.",
                         "title": "Repeat buyer",
                     },
                 ],
             },
             {
-                "asin": "B0MOCK00X3",
+                "asin": f"B0MOCK{_mock_asin_token(slug)}3",
                 "date": dates.get_date_range(1)[1],
                 "name": f"{subquery.search_query} Mini | New Release",
                 "short_name": "Mini",
                 "brand": subquery.search_query.split()[0].title() if subquery.search_query else "Example",
-                "url": "https://www.amazon.com/dp/B0MOCK00X3",
+                "url": f"https://www.amazon.com/dp/B0MOCK{_mock_asin_token(slug)}3",
                 "rating": None,
                 "num_ratings": 57,
                 "price": 19.99,
