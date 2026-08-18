@@ -84,20 +84,49 @@ def test_changelog_fragments_exist_and_changelog_is_untouched():
 
 # --- SKILL.md unlock surfaces ---------------------------------------------
 
+SKILL_DIR = REPO / "skills" / "last30days"
+
+
 def _skill_md():
-    return (REPO / "skills" / "last30days" / "SKILL.md").read_text()
+    return (SKILL_DIR / "SKILL.md").read_text()
+
+
+def _contract_text():
+    """SKILL.md plus the references/ files it names.
+
+    The instruction contract the model actually follows spans both surfaces:
+    path-conditional prose (the setup wizard, the just-in-time unlock modal)
+    lives in references/ behind a Read, so asserting only against SKILL.md
+    would pass or fail on where the prose sits rather than whether it exists.
+    """
+    parts = [_skill_md()]
+    parts += [
+        p.read_text()
+        for p in sorted((SKILL_DIR / "references").glob("*.md"))
+    ]
+    return "\n".join(parts)
+
+
+def _unlock_sections(text, width=3000):
+    """Every window starting at a 'Just-in-time X unlock' mention."""
+    windows, start = [], text.find("Just-in-time X unlock")
+    while start != -1:
+        windows.append(text[start:start + width])
+        start = text.find("Just-in-time X unlock", start + 1)
+    assert windows, "no 'Just-in-time X unlock' section in the instruction contract"
+    return windows
 
 
 def test_skill_md_does_not_check_grok_first():
-    """Grok is opt-in only: SKILL.md should NOT check for grok before cookies."""
-    text = _skill_md()
+    """Grok is opt-in only: the contract should NOT check for grok before cookies."""
+    text = _contract_text()
     # The old "Check for a Grok path before asking for cookies" should be removed.
     assert "Check for a Grok path before asking for cookies" not in text
 
 
 def test_skill_md_presents_grok_as_opt_in_backup():
-    """SKILL.md presents grok as an opt-in backup, not a primary option."""
-    text = _skill_md()
+    """The contract presents grok as an opt-in backup, not a primary option."""
+    text = _contract_text()
     assert "Grok CLI is an opt-in backup" in text
     # Should mention the pin requirement.
     assert "LAST30DAYS_X_BACKEND=grok" in text
@@ -105,17 +134,18 @@ def test_skill_md_presents_grok_as_opt_in_backup():
 
 def test_skill_md_just_in_time_unlock_defaults():
     """Just-in-time X unlock presents cookies and keys first."""
-    text = _skill_md()
-    section = text[text.index("Just-in-time X unlock"):][:3000]
+    sections = _unlock_sections(_contract_text())
     # Default options should be cookies and keys, not grok.
-    assert "Scan my browser cookies" in section
-    assert "xAI API key" in section
+    assert any("Scan my browser cookies" in s for s in sections)
+    assert any("xAI API key" in s for s in sections)
 
 
 def test_skill_md_does_not_call_the_grok_path_free():
-    text = _skill_md()
-    section = text[text.index("Just-in-time X unlock"):][:3000]
-    assert "Do not describe the Grok path as free" in section or "Do not call it free" in section
+    sections = _unlock_sections(_contract_text())
+    assert any(
+        "Do not describe the Grok path as free" in s or "Do not call it free" in s
+        for s in sections
+    )
 
 
 # --- Doctor grok-only unpinned behavior (R3/R8) -----------------------------

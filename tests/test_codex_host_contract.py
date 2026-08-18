@@ -6,10 +6,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_MD = ROOT / "skills" / "last30days" / "SKILL.md"
+WIZARD_REF = ROOT / "skills" / "last30days" / "references" / "first-run-setup.md"
 
 
 def _prose_flow() -> str:
-    text = SKILL_MD.read_text(encoding="utf-8")
+    # The wizard flows live in the on-demand reference file, not SKILL.md.
+    text = WIZARD_REF.read_text(encoding="utf-8")
     start_marker = "### Non-Modal Prose Flow"
     end_marker = "### Manual Setup Guide"
     start = text.find(start_marker)

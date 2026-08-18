@@ -1,16 +1,21 @@
-"""Contract tests for the restored first-run NUX wizard in SKILL.md.
+"""Contract tests for the first-run NUX wizard.
 
-Step 0 has two branches: a **Claude Code Modal Flow** (AskUserQuestion-driven,
-the restored v3.0.0 NUX) and a **Non-Modal Prose Flow** for hosts without modals
-(OpenClaw, Codex, Cursor, Gemini CLI). These tests assert the structural
-guarantees of both branches, plus the cross-cutting copy rules: the hard
-"Step 0 before Step 1" gate, Digg threaded alongside yt-dlp, the 10,000-free-calls
-credit count, and Threads/Pinterest kept out of the onboarding offers. They read
-SKILL.md as text - the model's runtime contract - matching
-tests/test_runtime_preflight_contract.py.
+The wizard's flow content lives in `references/first-run-setup.md` (loaded on
+demand); SKILL.md carries only a short Step 0 stub that branches on setup state
+and mandates Reading the reference on a first run. These tests assert both
+layers: the stub contract in SKILL.md (present, small, branches correctly,
+names the reference) and the structural guarantees of the wizard flows in the
+reference file - the Claude Code Modal Flow (AskUserQuestion-driven, the
+restored v3.0.0 NUX), the Non-Modal Prose Flow for hosts without modals
+(OpenClaw, Codex, Cursor, Gemini CLI), and the cross-cutting copy rules: the
+hard "Step 0 before Step 1" gate, Digg threaded alongside yt-dlp, the
+10,000-free-calls credit count, and Threads/Pinterest kept out of the
+onboarding offers.
 
-These lock the flow against silent re-erosion (the failure mode that orphaned the
-wizard in PR #659 and flattened it before this restoration).
+These lock the flow against silent re-erosion (the failure mode that orphaned
+the wizard in PR #659 and flattened it before this restoration) and lock the
+stub against re-inlining (the ratchet failure mode: wizard prose growing back
+into SKILL.md, which costs every-invocation context on every host).
 """
 
 import unittest
@@ -20,15 +25,60 @@ from lib import setup_wizard
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_MD = ROOT / "skills" / "last30days" / "SKILL.md"
+WIZARD_REF = ROOT / "skills" / "last30days" / "references" / "first-run-setup.md"
+
+
+class TestStepZeroStub(unittest.TestCase):
+    """SKILL.md's Step 0 is a small stub: branch on setup state, Read the
+    reference only when unconfigured."""
+
+    def setUp(self):
+        self.skill = SKILL_MD.read_text(encoding="utf-8")
+        # Line-anchored: the heading is also mentioned mid-line (backticked)
+        # in the FIRST-RUN GATE bullet earlier in the file.
+        start = self.skill.index("\n## Step 0: First-Run Setup Wizard\n")
+        end = self.skill.index("## Parse User Intent", start)
+        self.stub = self.skill[start:end]
+
+    def test_reference_file_exists(self):
+        self.assertTrue(WIZARD_REF.is_file(), WIZARD_REF)
+
+    def test_stub_stays_small(self):
+        """ISC-2 ratchet: the stub is <=15 non-empty lines. If this fails,
+        wizard prose is growing back into SKILL.md - move it to the
+        reference instead."""
+        content_lines = [l for l in self.stub.splitlines() if l.strip() and l.strip() != "---"]
+        self.assertLessEqual(len(content_lines), 15, self.stub)
+
+    def test_hard_gate_step0_before_step1(self):
+        """The erosion-resistant gate that orphaned the wizard in #659 stays
+        in the always-loaded stub, not only in the on-demand reference."""
+        self.assertIn("ALWAYS execute Step 0 BEFORE Step 1", self.stub)
+
+    def test_stub_branches_on_setup_state(self):
+        """Configured -> skip silently; unconfigured -> Read the reference."""
+        self.assertIn("SETUP_COMPLETE=true", self.stub)
+        self.assertIn("references/first-run-setup.md", self.stub)
+        # The skip branch must come with the no-announcement rule.
+        self.assertIn("Do NOT announce that setup is complete", self.stub)
+        # Absence of the .env file alone is not a first-run signal.
+        self.assertIn("Do NOT treat the absence", self.stub)
+
+    def test_stub_forbids_improvised_setup(self):
+        """The stub itself forbids the silent-onboarding regression, so a
+        model that skips the Read still knows a bare `setup` call is wrong."""
+        self.assertIn("bare silent `setup` call", self.stub)
 
 
 class TestOnboardingContract(unittest.TestCase):
+    """Structural guarantees of the wizard flows in the reference file."""
+
     def setUp(self):
-        self.text = SKILL_MD.read_text(encoding="utf-8")
-        # Scope assertions to Step 0 so generic substrings elsewhere in the file
-        # do not satisfy ordering/presence checks.
+        self.text = WIZARD_REF.read_text(encoding="utf-8")
+        # Scope assertions to the wizard body (the file ends with the appended
+        # post-run "Just-in-time X unlock" section, which is not Step 0 flow).
         start = self.text.index("## Step 0: First-Run Setup Wizard")
-        end = self.text.index("## CRITICAL: Parse User Intent", start)
+        end = self.text.index("## Just-in-time X unlock", start)
         self.step0 = self.text[start:end]
         # Branch slices.
         modal_start = self.step0.index("### Claude Code Modal Flow")
@@ -309,7 +359,9 @@ class TestOnboardingContract(unittest.TestCase):
     # --- Legacy guarantees retained ---
 
     def test_old_silent_wizard_instruction_removed(self):
+        skill_text = SKILL_MD.read_text(encoding="utf-8")
         self.assertNotIn("Follow the wizard's prompts end-to-end", self.text)
+        self.assertNotIn("Follow the wizard's prompts end-to-end", skill_text)
 
     def test_consent_is_conversational_contract_documented(self):
         self.assertIn("Named onboarding contract", self.step0)

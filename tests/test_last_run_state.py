@@ -479,10 +479,13 @@ class TestSkillMdFirstRunReference(unittest.TestCase):
         )
 
     def test_skill_md_references_setup_command(self):
-        content = SKILL_MD.read_text(encoding="utf-8")
+        # The setup invocations live in the on-demand wizard reference; the
+        # skill-doc contract is that the shipped docs name the real subcommand.
+        wizard = SKILL_MD.parent / "references" / "first-run-setup.md"
+        content = wizard.read_text(encoding="utf-8")
         self.assertIn(
             "last30days.py setup", content,
-            "SKILL.md should reference the Python setup subcommand",
+            "the wizard reference should name the Python setup subcommand",
         )
 
     def test_setup_subcommand_dispatches(self):

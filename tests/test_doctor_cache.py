@@ -628,11 +628,13 @@ class DoctorSkillContract(unittest.TestCase):
         self.assertIn("stale", self.text)
         self.assertIn("degraded login-backed source", self.text)
 
-    def test_standing_rule_is_marked_mandatory(self):
-        # The pre-research cache consult is a must-fire rule; it uses the
-        # same bold MANDATORY marker style as Step 0.45 so it cannot read
-        # as soft advisory prose (F16b).
-        self.assertIn("**MANDATORY standing rule.**", self.text)
+    def test_standing_rule_is_named_and_bold(self):
+        # The pre-research cache consult is a must-fire rule; it stays a
+        # bold NAMED rule (not soft advisory prose). The emphasis token was
+        # dropped in the PR-2 anchor work - the rule text, not the shouting,
+        # is the contract (F16b).
+        self.assertIn("**Standing rule.**", self.text)
+        self.assertIn("Before research that depends on login-backed sources", self.text)
 
     def test_frontmatter_description_carries_health_check_keywords(self):
         # Cold-start prompts like "is my last30days X search broken?" can

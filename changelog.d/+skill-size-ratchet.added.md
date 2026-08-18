@@ -1,0 +1,1 @@
+`tests/test_skill_size.py`: SKILL.md now has line and byte ceilings that ratchet DOWN (mirroring the coverage floor that ratchets up), a comment-byte budget so prose cannot hide from the gate, and references/ integrity checks (every `references/*.md` named in SKILL.md exists; no shipped reference file is unreachable).

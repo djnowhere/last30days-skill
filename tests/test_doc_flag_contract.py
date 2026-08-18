@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIGURATION = ROOT / "CONFIGURATION.md"
 SKILL_MD = ROOT / "skills" / "last30days" / "SKILL.md"
 HTML_REFERENCE = ROOT / "skills" / "last30days" / "references" / "save-html-brief.md"
+COMPARISON_REFERENCE = ROOT / "skills" / "last30days" / "references" / "comparison-and-competitors.md"
 
 
 def _parser_flags() -> set[str]:
@@ -109,13 +110,13 @@ def test_configuration_documents_report_cache_ttl():
 
 
 def test_comparison_artifact_contract_documents_actual_paths():
-    text = SKILL_MD.read_text(encoding="utf-8")
-    comparison_start = text.index("\n## If QUERY_TYPE = COMPARISON\n")
-    comparison_section = text[comparison_start:comparison_start + 5000]
-    assert "there is no separate merged Markdown raw file" in comparison_section
-    assert "[last30days] Comparison artifact set: main={path}; peers={path, ...}" in comparison_section
-    assert "Treat that log line as authoritative" in comparison_section
+    # The comparison invocation contract lives in the on-demand reference file.
+    comparison_text = COMPARISON_REFERENCE.read_text(encoding="utf-8")
+    assert "there is no separate merged Markdown raw file" in comparison_text
+    assert "[last30days] Comparison artifact set: main={path}; peers={path, ...}" in comparison_text
+    assert "Treat that log line as authoritative" in comparison_text
 
+    text = SKILL_MD.read_text(encoding="utf-8")
     step_start = text.index("## Step 2.5: Append WebSearch Results to Saved Raw File")
     step_section = text[step_start:step_start + 3500]
     assert "append the same `## WebSearch Supplemental Results` section to every listed per-entity Markdown raw file" in step_section
